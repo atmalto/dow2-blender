@@ -471,3 +471,23 @@ def test_rebuild_material_from_test_data(ctx):
     if problems:
         ctx.fail(" | ".join(problems))
 
+
+
+def test_create_relic_material_fills_active_slot_only(ctx):
+    """Creating a material on an empty active slot keeps the other slots' materials."""
+    import bpy  # type: ignore
+
+    from framework import blender_env
+
+    blender_env.reset_scene()
+    bpy.ops.mesh.primitive_cube_add()
+    obj = bpy.context.active_object
+
+    bpy.ops.dow2.create_relic_material(material_name="relic.material.__slot_a", shader_preset="NONE")
+    bpy.ops.object.material_slot_add()
+    obj.active_material_index = 1
+    bpy.ops.dow2.create_relic_material(material_name="relic.material.__slot_b", shader_preset="NONE")
+
+    names = [slot.material.name if slot.material else None for slot in obj.material_slots]
+    if names != ["relic.material.__slot_a", "relic.material.__slot_b"]:
+        ctx.fail(f"slots after creating second material: {names}")

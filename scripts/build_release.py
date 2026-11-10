@@ -29,7 +29,7 @@ from pathlib import Path
 # The addon module folder name (top-level folder inside the zip).
 ADDON_NAME = "dow2_tools"
 SIMULATOR_NAME = "havok-simulator"
-SIMULATOR_VERSION = "1.0.0"
+SIMULATOR_VERSION = "1.1.1"
 
 
 def normalize_version_tag(version: str) -> str:

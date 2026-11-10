@@ -34,6 +34,12 @@ class DOW2_PT_material_panel(Panel):
             col.operator("object.material_slot_add", icon='ADD', text="")
             col.operator("object.material_slot_remove", icon='REMOVE', text="")
 
+            if obj.mode == 'EDIT' and obj.material_slots:
+                row = layout.row(align=True)
+                row.operator("object.material_slot_assign", text="Assign")
+                row.operator("object.material_slot_select", text="Select")
+                row.operator("object.material_slot_deselect", text="Deselect")
+
         mat = obj.active_material if obj else None
 
         if not mat:

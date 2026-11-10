@@ -113,10 +113,12 @@ class DOW2_OT_create_relic_material(Operator):
         )
 
         if context.object and context.object.type == 'MESH':
-            if context.object.data.materials:
-                context.object.data.materials[0] = mat
+            obj = context.object
+            if obj.material_slots:
+                slot_index = min(max(obj.active_material_index, 0), len(obj.material_slots) - 1)
+                obj.material_slots[slot_index].material = mat
             else:
-                context.object.data.materials.append(mat)
+                obj.data.materials.append(mat)
 
         preset_name = SHADER_PRESET_LABELS.get(self.shader_preset, "custom")
         self.report({'INFO'}, f"Created material: {self.material_name} ({preset_name})")
