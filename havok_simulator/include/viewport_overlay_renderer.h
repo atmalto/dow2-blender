@@ -1,6 +1,8 @@
 #ifndef HAVOK_SCENE_APP_VIEWPORT_OVERLAY_RENDERER_H
 #define HAVOK_SCENE_APP_VIEWPORT_OVERLAY_RENDERER_H
 
+#include <QString>
+
 class SimulationController;
 class ViewportCamera;
 class ViewportWidget;
@@ -19,6 +21,8 @@ public:
     void draw_screen_overlay() const;
 
 private:
+    void draw_label_above(const float anchor[3], const QString& text) const;
+
     ViewportWidget& m_viewport;
     ViewportCamera& m_camera;
     SimulationController* m_simulation;

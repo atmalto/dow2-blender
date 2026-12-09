@@ -750,6 +750,42 @@ bool SimulationWorld::resolve_runtime_entity_for_body(const hkpRigidBody* body, 
     return true;
 }
 
+namespace
+{
+    // True when point lies within radius of the segment; a null point is never inside.
+    bool is_point_inside_volume(const float* point, const float segment_start[3], const float segment_end[3], float radius)
+    {
+        float axis[3];
+        float offset[3];
+        float closest[3];
+        float along = 0.0f;
+        float length_squared = 0.0f;
+
+        if (!point)
+        {
+            return false;
+        }
+
+        for (int index = 0; index < 3; ++index)
+        {
+            axis[index] = segment_end[index] - segment_start[index];
+            offset[index] = point[index] - segment_start[index];
+        }
+        length_squared = dot_product(axis, axis);
+        if (length_squared > 1.0e-8f)
+        {
+            along = dot_product(offset, axis) / length_squared;
+            along = along < 0.0f ? 0.0f : (along > 1.0f ? 1.0f : along);
+        }
+        for (int index = 0; index < 3; ++index)
+        {
+            closest[index] = segment_start[index] + axis[index] * along - point[index];
+        }
+
+        return dot_product(closest, closest) <= radius * radius;
+    }
+}
+
 bool SimulationWorld::pick_entity_from_ray(const float ray_origin[3], const float ray_direction[3], SceneEntityId* entity_id, SceneEntityKind* entity_kind) const
 {
     hkpWorldRayCastInput input;
@@ -759,6 +795,8 @@ bool SimulationWorld::pick_entity_from_ray(const float ray_origin[3], const floa
     float hit_distance = ray_length;
     SceneEntityId force_entity_id = 0;
     SceneEntityKind force_entity_kind = SceneEntityKindNone;
+    float body_hit_point[3] = { 0.0f, 0.0f, 0.0f };
+    const float* body_hit = 0;
 
     if (!m_world)
     {
@@ -779,7 +817,20 @@ bool SimulationWorld::pick_entity_from_ray(const float ray_origin[3], const floa
         hit_distance = output.m_hitFraction * ray_length;
     }
 
-    if (pick_force_entity_from_ray(ray_origin, ray_direction, hit_distance, &force_entity_id, &force_entity_kind))
+    if (output.hasHit() && output.m_rootCollidable)
+    {
+        body = static_cast<hkpRigidBody*>(hkGetWorldObject(output.m_rootCollidable));
+        if (body && resolve_runtime_entity_for_body(body, 0, 0))
+        {
+            // A body the ray reaches stays pickable inside a big force volume (spec Q1).
+            body_hit_point[0] = ray_origin[0] + ray_direction[0] * hit_distance;
+            body_hit_point[1] = ray_origin[1] + ray_direction[1] * hit_distance;
+            body_hit_point[2] = ray_origin[2] + ray_direction[2] * hit_distance;
+            body_hit = body_hit_point;
+        }
+    }
+
+    if (pick_force_entity_from_ray(ray_origin, ray_direction, hit_distance, body_hit, &force_entity_id, &force_entity_kind))
     {
         if (entity_id)
         {
@@ -1776,6 +1827,7 @@ bool SimulationWorld::pick_force_entity_from_ray(
     const float ray_origin[3],
     const float ray_direction[3],
     float max_distance,
+    const float* body_hit_point,
     SceneEntityId* entity_id,
     SceneEntityKind* entity_kind) const
 {
@@ -1791,7 +1843,8 @@ bool SimulationWorld::pick_force_entity_from_ray(
         float segment_end[3];
         float ray_distance = 0.0f;
         float distance_squared = 0.0f;
-        float pick_radius = render_state.half_extents[1] * 0.18f;
+        const float volume_radius = render_state.half_extents[1];
+        float pick_radius = volume_radius * 0.18f;
         const float pick_length = render_state.half_extents[0];
 
         if (render_state.entity_kind != SceneEntityKindForce ||
@@ -1820,6 +1873,12 @@ bool SimulationWorld::pick_force_entity_from_ray(
         segment_end[0] = render_state.position[0] + world_direction[0] * pick_length;
         segment_end[1] = render_state.position[1] + world_direction[1] * pick_length;
         segment_end[2] = render_state.position[2] + world_direction[2] * pick_length;
+
+        // The whole drawn volume picks the force (Q1), unless the ray reaches a body inside it.
+        if (volume_radius > pick_radius && !is_point_inside_volume(body_hit_point, render_state.position, segment_end, volume_radius))
+        {
+            pick_radius = volume_radius;
+        }
 
         distance_squared_between_ray_and_segment(
             ray_origin,

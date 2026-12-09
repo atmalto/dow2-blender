@@ -12,6 +12,7 @@
 
 #include <GL/gl.h>
 
+#include "label_placement.h"
 #include "simulation_controller.h"
 #include "viewport_camera.h"
 #include "viewport_widget.h"
@@ -197,6 +198,31 @@ void ViewportOverlayRenderer::draw_axis_rotate_guide() const
     glDisable(GL_LINE_STIPPLE);
 }
 
+void ViewportOverlayRenderer::draw_label_above(const float anchor[3], const QString& text) const
+{
+    double modelview[16];
+    double projection[16];
+    int viewport[4];
+    const double world[3] = { anchor[0], anchor[1], anchor[2] };
+    double window[3];
+
+    glGetDoublev(GL_MODELVIEW_MATRIX, modelview);
+    glGetDoublev(GL_PROJECTION_MATRIX, projection);
+    glGetIntegerv(GL_VIEWPORT, viewport);
+
+    if (!label_placement::project_to_window(modelview, projection, viewport, world, window))
+    {
+        return;
+    }
+
+    const label_placement::LabelPlacement placement = label_placement::place_label_above(
+        window,
+        viewport[3],
+        QFontMetrics(m_viewport.font()).width(text));
+
+    m_viewport.renderText(placement.x, placement.y, text);
+}
+
 void ViewportOverlayRenderer::draw_entity_labels() const
 {
     if (!m_simulation)
@@ -232,6 +258,8 @@ void ViewportOverlayRenderer::draw_entity_labels() const
                 continue;
             }
 
+            float shape_centre[3];
+
             if (body_count == 0)
             {
                 label_position[0] = 0.0f;
@@ -239,9 +267,10 @@ void ViewportOverlayRenderer::draw_entity_labels() const
                 label_position[2] = 0.0f;
             }
 
-            label_position[0] += render_bodies[body_index].position[0];
-            label_position[1] += render_bodies[body_index].position[1];
-            label_position[2] += render_bodies[body_index].position[2];
+            label_placement::compute_shape_centre_in_world(render_bodies[body_index], shape_centre);
+            label_position[0] += shape_centre[0];
+            label_position[1] += shape_centre[1];
+            label_position[2] += shape_centre[2];
             ++body_count;
         }
 
@@ -255,11 +284,7 @@ void ViewportOverlayRenderer::draw_entity_labels() const
         m_viewport.qglColor(selected.id == ragdolls[entity_index].record.id && selected.kind == SceneEntityKindRagdoll
             ? QColor(255, 244, 120)
             : QColor(232, 236, 242));
-        m_viewport.renderText(
-            label_position[0],
-            label_position[1] + 2.0f,
-            label_position[2],
-            QString::fromLocal8Bit(ragdolls[entity_index].record.name.c_str()));
+        draw_label_above(label_position, QString::fromLocal8Bit(ragdolls[entity_index].record.name.c_str()));
     }
 
     for (entity_index = 0; entity_index < forces.size(); ++entity_index)
@@ -267,10 +292,8 @@ void ViewportOverlayRenderer::draw_entity_labels() const
         m_viewport.qglColor(selected.id == forces[entity_index].record.id && selected.kind == SceneEntityKindForce
             ? QColor(255, 244, 120)
             : QColor(232, 236, 242));
-        m_viewport.renderText(
-            forces[entity_index].force_spec.position[0],
-            forces[entity_index].force_spec.position[1] + 1.5f,
-            forces[entity_index].force_spec.position[2],
+        draw_label_above(
+            forces[entity_index].force_spec.position,
             QString::fromLocal8Bit(forces[entity_index].record.name.c_str()));
     }
 
@@ -282,7 +305,6 @@ void ViewportOverlayRenderer::draw_entity_labels() const
             object.object_spec.position[1],
             object.object_spec.position[2]
         };
-        const float vertical_offset = object.object_spec.scale[1] + 0.8f;
         std::size_t body_index = 0;
 
         for (body_index = 0; body_index < render_bodies.size(); ++body_index)
@@ -290,9 +312,7 @@ void ViewportOverlayRenderer::draw_entity_labels() const
             if (render_bodies[body_index].entity_id == object.record.id &&
                 render_bodies[body_index].entity_kind == SceneEntityKindPhysicsObject)
             {
-                label_position[0] = render_bodies[body_index].position[0];
-                label_position[1] = render_bodies[body_index].position[1];
-                label_position[2] = render_bodies[body_index].position[2];
+                label_placement::compute_shape_centre_in_world(render_bodies[body_index], label_position);
                 break;
             }
         }
@@ -300,11 +320,7 @@ void ViewportOverlayRenderer::draw_entity_labels() const
         m_viewport.qglColor(selected.id == object.record.id && selected.kind == SceneEntityKindPhysicsObject
             ? QColor(255, 244, 120)
             : QColor(232, 236, 242));
-        m_viewport.renderText(
-            label_position[0],
-            label_position[1] + vertical_offset,
-            label_position[2],
-            QString::fromLocal8Bit(object.record.name.c_str()));
+        draw_label_above(label_position, QString::fromLocal8Bit(object.record.name.c_str()));
     }
 
     glEnable(GL_DEPTH_TEST);

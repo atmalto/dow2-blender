@@ -29,6 +29,7 @@ SOURCES += \
     src/app/sync_listener_dialog.cpp \
     src/app/simulation_settings_dialog.cpp \
     src/render/capsule_render_utils.cpp \
+    src/render/label_placement.cpp \
     src/render/viewport_overlay_renderer.cpp \
     src/render/scene_body_renderer.cpp \
     src/render/ragdoll_preview_viewport.cpp \
@@ -51,6 +52,7 @@ HEADERS += \
     include/tool_dialogs.h \
     include/viewport_camera.h \
     include/viewport_overlay_renderer.h \
+    include/label_placement.h \
     include/viewport_tool_controller.h \
     include/viewport_widget.h
 

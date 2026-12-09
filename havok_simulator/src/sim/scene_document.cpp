@@ -160,6 +160,9 @@ bool SceneDocument::remove_entity(SceneEntityId id, SceneEntityKind kind)
     return false;
 }
 
+// A copy starts this far from its original so two bodies never begin overlapping (spec Q2).
+static const float kDuplicateOffsetX = 1.0f;
+
 SceneEntityId SceneDocument::duplicate_entity(SceneEntityId id, SceneEntityKind kind)
 {
     std::size_t entity_index = 0;
@@ -173,6 +176,7 @@ SceneEntityId SceneDocument::duplicate_entity(SceneEntityId id, SceneEntityKind 
                 RagdollSceneEntity duplicate = m_ragdolls[entity_index];
                 duplicate.record.id = allocate_entity_id();
                 duplicate.record.name = duplicate.record.name + " Copy";
+                duplicate.ragdoll.position[0] += kDuplicateOffsetX;
                 m_ragdolls.push_back(duplicate);
                 return duplicate.record.id;
             }
@@ -187,6 +191,7 @@ SceneEntityId SceneDocument::duplicate_entity(SceneEntityId id, SceneEntityKind 
                 PhysicsObjectSceneEntity duplicate = m_objects[entity_index];
                 duplicate.record.id = allocate_entity_id();
                 duplicate.record.name = duplicate.record.name + " Copy";
+                duplicate.object_spec.position[0] += kDuplicateOffsetX;
                 m_objects.push_back(duplicate);
                 return duplicate.record.id;
             }
@@ -201,6 +206,7 @@ SceneEntityId SceneDocument::duplicate_entity(SceneEntityId id, SceneEntityKind 
                 ForceSceneEntity duplicate = m_forces[entity_index];
                 duplicate.record.id = allocate_entity_id();
                 duplicate.record.name = duplicate.record.name + " Copy";
+                duplicate.force_spec.position[0] += kDuplicateOffsetX;
                 m_forces.push_back(duplicate);
                 return duplicate.record.id;
             }

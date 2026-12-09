@@ -479,6 +479,47 @@ def test_manipulation_and_edit():
     return {"detail": "move/rotate/edit_object + edit_force all applied and read back"}
 
 
+def test_q1_force_picked_by_whole_volume():
+    """Q1: a ray anywhere inside a big force's cylinder picks the force; a body inside it still wins."""
+    def pick(x, with_box):
+        setup = [{"cmd": "new_scene", "preset": "blank"}]
+        if with_box:
+            setup.append({"cmd": "add_object", "object": "box", "body": "dynamic",
+                          "position": [2, 2, 12], "scale": [0.5, 0.5, 0.5]})
+        setup.append({"cmd": "add_force", "position": [0, 2, 20], "radius": 3.0, "strength": 100.0, "mode": "push"})
+        setup.append({"cmd": "pick_ray", "origin": [x, 2, 40], "direction": [0, 0, -1]})
+        result, _ = run_cli(setup)
+        assert_all_ok(result)
+        return by_cmd(result, "pick_ray")
+
+    inside = pick(2.5, False)
+    assert inside["hit"] and inside["kind"] == "force", inside
+    outside = pick(3.5, False)
+    assert not (outside["hit"] and outside["kind"] == "force"), outside
+    body = pick(2.0, True)
+    assert body["hit"] and body["kind"] == "physics_object", body
+    return {"detail": "far-from-axis click picks the force; outside misses; body inside wins"}
+
+
+def test_q2_duplicate_offsets_copy_one_metre_along_x():
+    """Q2: the copy of an object and of a force sits 1 m along +X from the original."""
+    result, _ = run_cli([
+        {"cmd": "new_scene", "preset": "blank"},
+        {"cmd": "add_object", "object": "box", "body": "dynamic", "position": [1, 2, 3], "scale": [0.5] * 3},
+        {"cmd": "duplicate", "kind": "physics_object"},
+        {"cmd": "get_props", "target": "object", "kind": "physics_object"},
+        {"cmd": "add_force", "position": [4, 5, 6], "strength": 10.0, "mode": "push"},
+        {"cmd": "duplicate", "kind": "force"},
+        {"cmd": "get_props", "target": "force", "kind": "force"},
+    ])
+    assert_all_ok(result)
+    copy = by_cmd(result, "get_props", 0)["object"]
+    force_copy = by_cmd(result, "get_props", 1)["force"]
+    assert copy["position"] == [2, 2, 3], copy["position"]
+    assert force_copy["position"] == [5, 5, 6], force_copy["position"]
+    return {"detail": "object and force copies are offset +1 m in X"}
+
+
 # --- runner ------------------------------------------------------------------
 
 TESTS = [
@@ -487,6 +528,8 @@ TESTS = [
     ("Cylinder force shoves objects in radius", test_objects_force_on_plane, True),
     ("Scene create/save/load/clear", test_scene_save_load_clear, False),
     ("Object + force manipulation/edit", test_manipulation_and_edit, False),
+    ("Q1 force picked by its whole volume", test_q1_force_picked_by_whole_volume, False),
+    ("Q2 duplicate offsets the copy", test_q2_duplicate_offsets_copy_one_metre_along_x, False),
 ]
 
 

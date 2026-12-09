@@ -8,6 +8,7 @@
 struct ImportedPhysicsSystem;
 
 class QListWidget;
+class QListWidgetItem;
 
 class PhysicsImportDialog : public QDialog
 {
@@ -17,6 +18,10 @@ public:
     PhysicsImportDialog(const QString& source_path, const std::vector<ImportedPhysicsSystem>& systems, QWidget* parent = 0);
 
     std::vector<int> selected_system_indices() const;
+
+private slots:
+    void toggle_row(QListWidgetItem* item);
+    void toggle_current_row();
 
 private:
     QListWidget* m_system_list;

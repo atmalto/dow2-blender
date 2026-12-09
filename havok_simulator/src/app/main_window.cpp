@@ -202,6 +202,7 @@ void MainWindow::create_actions()
     m_add_force_action->setShortcut(QKeySequence("F"));
     m_edit_entity_action->setShortcut(QKeySequence("E"));
     m_delete_entity_action->setShortcut(QKeySequence("Delete"));
+    m_duplicate_entity_action->setShortcut(QKeySequence("Ctrl+D"));
     m_step_action->setShortcut(QKeySequence(Qt::Key_Right));
     m_reset_action->setShortcut(QKeySequence("Backspace"));
 

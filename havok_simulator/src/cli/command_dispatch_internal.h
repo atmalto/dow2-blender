@@ -66,6 +66,7 @@ namespace command_dispatch_internal
     JsonValue cmd_delete(SimulationController& controller, const JsonValue& cmd);
     JsonValue cmd_duplicate(SimulationController& controller, const JsonValue& cmd);
     JsonValue cmd_get_props(SimulationController& controller, const JsonValue& cmd);
+    JsonValue cmd_pick_ray(SimulationController& controller, const JsonValue& cmd);
 }
 
 #endif

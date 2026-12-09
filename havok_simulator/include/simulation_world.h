@@ -128,6 +128,7 @@ private:
         const float ray_origin[3],
         const float ray_direction[3],
         float max_distance,
+        const float* body_hit_point,
         SceneEntityId* entity_id,
         SceneEntityKind* entity_kind) const;
 

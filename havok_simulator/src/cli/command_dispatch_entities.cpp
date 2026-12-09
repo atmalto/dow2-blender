@@ -329,4 +329,25 @@ namespace command_dispatch_internal
         r.set("kind", JsonValue(kind_to_string(kind)));
         return r;
     }
+
+    JsonValue cmd_pick_ray(SimulationController& controller, const JsonValue& cmd)
+    {
+        float origin[3] = { 0.0f, 0.0f, 0.0f };
+        float direction[3] = { 0.0f, 0.0f, 0.0f };
+        SceneEntityId id = 0;
+        SceneEntityKind kind = SceneEntityKindNone;
+        if (!cmd.member_vec("origin", origin, 3) || !cmd.member_vec("direction", direction, 3))
+        {
+            return result_error("pick_ray", "needs 'origin' [x,y,z] and 'direction' [x,y,z]");
+        }
+        JsonValue r = result_base("pick_ray", true);
+        const bool hit = controller.pick_entity_from_ray(origin, direction, &id, &kind);
+        r.set("hit", JsonValue(hit));
+        if (hit)
+        {
+            r.set("id", JsonValue(static_cast<int>(id)));
+            r.set("kind", JsonValue(kind_to_string(kind)));
+        }
+        return r;
+    }
 }

@@ -29,7 +29,8 @@ namespace
         { "rotate", command_dispatch_internal::cmd_rotate },
         { "delete", command_dispatch_internal::cmd_delete },
         { "duplicate", command_dispatch_internal::cmd_duplicate },
-        { "get_props", command_dispatch_internal::cmd_get_props }
+        { "get_props", command_dispatch_internal::cmd_get_props },
+        { "pick_ray", command_dispatch_internal::cmd_pick_ray }
     };
 
     JsonValue dispatch(SimulationController& controller, const JsonValue& cmd)

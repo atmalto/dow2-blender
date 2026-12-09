@@ -4,9 +4,11 @@
 
 #include <QDialogButtonBox>
 #include <QFileInfo>
+#include <QKeySequence>
 #include <QLabel>
 #include <QListWidget>
 #include <QListWidgetItem>
+#include <QShortcut>
 #include <QVBoxLayout>
 
 #include "physics_import.h"
@@ -24,7 +26,7 @@ PhysicsImportDialog::PhysicsImportDialog(const QString& source_path, const std::
     resize(420, 320);
 
     description = new QLabel(
-        QString("Select the physics systems to import from %1. Systems start unchecked by default.")
+        QString("Select the physics systems to import from %1. All start checked; click a row to toggle it.")
             .arg(QFileInfo(source_path).fileName()),
         this);
     description->setWordWrap(true);
@@ -44,10 +46,17 @@ PhysicsImportDialog::PhysicsImportDialog(const QString& source_path, const std::
             item->setText(item->text() + QString(", %1 skipped").arg(system.skipped_body_count));
         }
 
-        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
-        item->setCheckState(Qt::Unchecked);
+        // Qt's own box click is switched off (QListWidgetItem is checkable by default): the list toggles
+        // on a click anywhere in the row (Q3), so the box would toggle a second time. The box is still
+        // drawn from the check state.
+        item->setFlags(item->flags() & ~Qt::ItemIsUserCheckable);
+        item->setCheckState(Qt::Checked);
         item->setData(Qt::UserRole, static_cast<int>(system_index));
     }
+    connect(m_system_list, SIGNAL(itemClicked(QListWidgetItem*)), this, SLOT(toggle_row(QListWidgetItem*)));
+    QShortcut* space = new QShortcut(QKeySequence(Qt::Key_Space), m_system_list);
+    space->setContext(Qt::WidgetShortcut);
+    connect(space, SIGNAL(activated()), this, SLOT(toggle_current_row()));
     layout->addWidget(m_system_list);
 
     buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, Qt::Horizontal, this);
@@ -55,6 +64,19 @@ PhysicsImportDialog::PhysicsImportDialog(const QString& source_path, const std::
     connect(buttons, SIGNAL(accepted()), this, SLOT(accept()));
     connect(buttons, SIGNAL(rejected()), this, SLOT(reject()));
     layout->addWidget(buttons);
+}
+
+void PhysicsImportDialog::toggle_row(QListWidgetItem* item)
+{
+    if (item)
+    {
+        item->setCheckState(item->checkState() == Qt::Checked ? Qt::Unchecked : Qt::Checked);
+    }
+}
+
+void PhysicsImportDialog::toggle_current_row()
+{
+    toggle_row(m_system_list ? m_system_list->currentItem() : 0);
 }
 
 std::vector<int> PhysicsImportDialog::selected_system_indices() const
