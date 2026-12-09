@@ -16,6 +16,9 @@ class BuildingShaderMaterialBuilder(DefaultShaderMaterialBuilder):
     def use_metal_base_blend(self, mat_data: Any) -> bool:
         return False
 
+    def use_gloss_value_roughness(self, mat_data: Any) -> bool:
+        return True
+
     def build_material(self, creator: Any, mat_data: Any) -> Any:
         material = super().build_material(creator, mat_data)
         material["dow2_shader_profile"] = "building"

@@ -139,6 +139,65 @@ class FxAdditiveShaderMaterialBuilder(FxShaderMaterialBuilder):
         return material
 
 
+class FxAdditiveFalloffShaderMaterialBuilder(FxAdditiveShaderMaterialBuilder):
+    """Additive fx mesh that fades toward its silhouette: output times saturate(dot(toEye, normal))."""
+
+    @staticmethod
+    def _add_facing_factor(ctx: MaterialBuildContext) -> Any:
+        geometry = ctx.nodes.new('ShaderNodeNewGeometry')
+        geometry.location = (ctx.output.location.x - 1000, ctx.output.location.y - 300)
+        dot = ctx.nodes.new('ShaderNodeVectorMath')
+        dot.operation = 'DOT_PRODUCT'
+        dot.location = (geometry.location.x + 200, geometry.location.y)
+        ctx.links.new(geometry.outputs['Incoming'], dot.inputs[0])
+        ctx.links.new(geometry.outputs['Normal'], dot.inputs[1])
+        facing = ctx.nodes.new('ShaderNodeMath')
+        facing.operation = 'ADD'
+        facing.use_clamp = True
+        facing.inputs[1].default_value = 0.0
+        facing.label = 'Falloff Facing'
+        facing.location = (dot.location.x + 200, dot.location.y)
+        ctx.links.new(dot.outputs['Value'], facing.inputs[0])
+        return facing.outputs['Value']
+
+    def post_process_final_surface(self, ctx: MaterialBuildContext, state: MaterialBuildState, mat_data: Any) -> None:
+        super().post_process_final_surface(ctx, state, mat_data)
+
+        emission = next((node for node in ctx.nodes if node.label == 'Additive Emission'), None)
+        if emission is None:
+            return
+        facing_socket = self._add_facing_factor(ctx)
+        lit = self._get_float_value(mat_data, 'useLighting') > 0.0
+        target = 'Strength' if lit else 'Color'
+
+        source = BaseColorNodePasses.pop_socket_source(ctx.links, emission, target)
+        if lit:
+            multiply = ctx.nodes.new('ShaderNodeMath')
+            multiply.operation = 'MULTIPLY'
+            multiply.location = (emission.location.x - 200, emission.location.y - 160)
+            if source is not None:
+                ctx.links.new(source, multiply.inputs[0])
+            else:
+                multiply.inputs[0].default_value = emission.inputs['Strength'].default_value
+            ctx.links.new(facing_socket, multiply.inputs[1])
+            ctx.links.new(multiply.outputs['Value'], emission.inputs['Strength'])
+        else:
+            multiply = ctx.nodes.new('ShaderNodeMix')
+            multiply.data_type = 'RGBA'
+            multiply.blend_type = 'MULTIPLY'
+            multiply.inputs['Factor'].default_value = 1.0
+            multiply.location = (emission.location.x - 200, emission.location.y + 160)
+            if source is not None:
+                ctx.links.new(source, multiply.inputs['A'])
+            ctx.links.new(facing_socket, multiply.inputs['B'])
+            ctx.links.new(multiply.outputs['Result'], emission.inputs['Color'])
+
+    def build_material(self, creator: Any, mat_data: Any) -> Any:
+        material = super().build_material(creator, mat_data)
+        material["dow2_shader_profile"] = "fx_additive_falloff"
+        return material
+
+
 class FullbrightShaderMaterialBuilder(FxShaderMaterialBuilder):
     """Fullbright shader rendered as unlit emission output."""
 
@@ -166,6 +225,7 @@ class FullbrightShaderMaterialBuilder(FxShaderMaterialBuilder):
 
 __all__ = [
     "FullbrightShaderMaterialBuilder",
+    "FxAdditiveFalloffShaderMaterialBuilder",
     "FxAdditiveShaderMaterialBuilder",
     "FxAlphaShaderMaterialBuilder",
     "FxShaderMaterialBuilder",

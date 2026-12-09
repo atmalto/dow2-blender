@@ -16,6 +16,11 @@ class ShaderLayoutResolver:
         "dow2_dynamic_world_object_two_uv": {
             "overlaytex": "UVMap2",
         },
+        "dow2_unit_2uv": {
+            "diffusetex": "UVMap2",
+            "speculartex": "UVMap2",
+            "normalmap": "UVMap2",
+        },
     }
 
     _BUILDING_UV1_TEXTURES = {

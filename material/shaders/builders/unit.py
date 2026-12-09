@@ -77,6 +77,23 @@ class UnitShaderMaterialBuilder(DefaultShaderMaterialBuilder):
     def use_metal_base_blend(self, mat_data: Any) -> bool:
         return False
 
+    def has_dirt_layer(self) -> bool:
+        return True
+
+    def get_texture_handlers(self) -> List[TextureSlotHandler]:
+        return [
+            DiffuseTextureHandler(),
+            NormalTextureHandler(),
+            SpecularTextureHandler(),
+            GlossTextureHandler(),
+            EmissiveTextureHandler(),
+            OcclusionTextureHandler(),
+            TeamTextureHandler(),
+            DirtTextureHandler(),
+            BadgeTextureHandler(),
+            DefaultTextureHandler(),
+        ]
+
     def post_process_specular(self, ctx: MaterialBuildContext, state: MaterialBuildState, mat_data: Any) -> None:
         if state.specular_tex_node is None:
             return
@@ -103,6 +120,15 @@ class UnitShaderMaterialBuilder(DefaultShaderMaterialBuilder):
             return
 
         base_source = self._apply_badge_layers(ctx, state, mat_data, base_source)
+        if self.has_dirt_layer():
+            base_source = BaseColorNodePasses.apply_dirt_layer(
+                ctx.nodes,
+                ctx.links,
+                ctx.principled,
+                base_source,
+                state.texture_nodes.get('dirttex'),
+                self._get_float_value(mat_data, 'dirtVisibility'),
+            )
         ctx.links.new(base_source, ctx.principled.inputs['Base Color'])
 
     def build_material(self, creator: Any, mat_data: Any) -> Any:
@@ -111,22 +137,20 @@ class UnitShaderMaterialBuilder(DefaultShaderMaterialBuilder):
         return material
 
 
-class WargearShaderMaterialBuilder(UnitShaderMaterialBuilder):
-    """Wargear shader strategy with badge, dirt, and UV-offset handling."""
+class UnitTwoUvShaderMaterialBuilder(UnitShaderMaterialBuilder):
+    """dow2_unit_2uv: surface maps on the second UV set (see layout resolver) and no dirt layer."""
 
-    def get_texture_handlers(self) -> List[TextureSlotHandler]:
-        return [
-            DiffuseTextureHandler(),
-            NormalTextureHandler(),
-            SpecularTextureHandler(),
-            GlossTextureHandler(),
-            EmissiveTextureHandler(),
-            OcclusionTextureHandler(),
-            TeamTextureHandler(),
-            DirtTextureHandler(),
-            BadgeTextureHandler(),
-            DefaultTextureHandler(),
-        ]
+    def has_dirt_layer(self) -> bool:
+        return False
+
+    def build_material(self, creator: Any, mat_data: Any) -> Any:
+        material = super().build_material(creator, mat_data)
+        material["dow2_shader_profile"] = "unit_2uv"
+        return material
+
+
+class WargearShaderMaterialBuilder(UnitShaderMaterialBuilder):
+    """Wargear shader strategy with UV-offset handling (badges and dirt come from the unit builder)."""
 
     def get_uv_offset_texture_keys(self, mat_data: Any) -> Sequence[str]:
         return (
@@ -140,31 +164,10 @@ class WargearShaderMaterialBuilder(UnitShaderMaterialBuilder):
             'emissivetex',
         )
 
-    def post_process_texture_nodes(self, ctx: MaterialBuildContext, state: MaterialBuildState, mat_data: Any) -> None:
-        super().post_process_texture_nodes(ctx, state, mat_data)
-
-    def post_process_final_surface(self, ctx: MaterialBuildContext, state: MaterialBuildState, mat_data: Any) -> None:
-        base_source = BaseColorNodePasses.pop_base_color_source(ctx.links, ctx.principled)
-        if base_source is None and state.diffuse_tex_node is not None:
-            base_source = state.diffuse_tex_node.outputs['Color']
-        if base_source is None:
-            return
-
-        base_source = self._apply_badge_layers(ctx, state, mat_data, base_source)
-        base_source = BaseColorNodePasses.apply_dirt_layer(
-            ctx.nodes,
-            ctx.links,
-            ctx.principled,
-            base_source,
-            state.texture_nodes.get('dirttex'),
-            self._get_float_value(mat_data, 'dirtVisibility'),
-        )
-        ctx.links.new(base_source, ctx.principled.inputs['Base Color'])
-
     def build_material(self, creator: Any, mat_data: Any) -> Any:
         material = super().build_material(creator, mat_data)
         material["dow2_shader_profile"] = "wargear"
         return material
 
 
-__all__ = ["UnitShaderMaterialBuilder", "WargearShaderMaterialBuilder"]
+__all__ = ["UnitShaderMaterialBuilder", "UnitTwoUvShaderMaterialBuilder", "WargearShaderMaterialBuilder"]

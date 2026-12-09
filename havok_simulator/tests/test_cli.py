@@ -132,6 +132,36 @@ def dist2d(a, b):
     return ((a[0] - b[0]) ** 2 + (a[2] - b[2]) ** 2) ** 0.5
 
 
+def position_in_box_frame(position, box):
+    """Position relative to a (possibly tilted) box, along the box's own axes."""
+    qx, qy, qz, qw = box["rotation"]
+    v = [position[i] - box["position"][i] for i in range(3)]
+    x, y, z = -qx, -qy, -qz
+    tx = 2.0 * (y * v[2] - z * v[1])
+    ty = 2.0 * (z * v[0] - x * v[2])
+    tz = 2.0 * (x * v[1] - y * v[0])
+    return (v[0] + qw * tx + (y * tz - z * ty),
+            v[1] + qw * ty + (z * tx - x * tz),
+            v[2] + qw * tz + (x * ty - y * tx))
+
+
+def find_pass_through(frames, ramp, tolerance):
+    """Index of the first piece seen below the ramp while still over it, else None.
+
+    frames: piece lists in the same order, earliest first. A piece that leaves the
+    ramp's footprint has rolled off an edge and is no longer judged.
+    """
+    half = ramp["half_extents"]
+    for index in range(len(frames[0])):
+        for frame in frames:
+            x, y, z = position_in_box_frame(frame[index]["position"], ramp)
+            if abs(x) > half[0] or abs(z) > half[2]:
+                break
+            if y < -tolerance:
+                return index
+    return None
+
+
 def scene_path(name):
     if not os.path.isdir(SCENES_DIR):
         os.makedirs(SCENES_DIR)
@@ -216,10 +246,12 @@ def test_physics_rubble():
     # rubble lands on the incline and rolls/slides downhill under gravity.
     tilt_deg = 30.0
     plane_half_y = 0.2                    # thin slab (0.4 m)
-    plane_top = min_bottom - 0.2          # just below the lowest piece
-    plane_y = plane_top - plane_half_y - 5.0   # box center so its top ~= plane_top
+    plane_y = min_bottom - 0.2 - plane_half_y - 5.0   # ramp centre, ~5 m below the lowest piece
 
     out = scene_path("test2_physics_rubble.hkscene")
+    # Sample while it runs, so a piece going through the ramp is told apart from
+    # one that rolls off an edge and keeps falling (a blank scene has no floor).
+    sampled_run = [{"cmd": "run", "steps": 10}, {"cmd": "get_props", "target": "scene"}] * 30
     result, code = run_cli([
         {"cmd": "new_scene", "preset": "blank"},
         {"cmd": "add_object", "object": "box", "body": "static",
@@ -228,14 +260,12 @@ def test_physics_rubble():
         {"cmd": "import_physics", "path": PHYSICS_HKX, "systems": [0]},
         {"cmd": "get_props", "target": "scene"},
         {"cmd": "save_scene", "path": out},
-        {"cmd": "run", "steps": 300},
-        {"cmd": "get_props", "target": "scene"},
-    ])
+    ] + sampled_run)
     assert_all_ok(result)
     assert code == 0
 
     pre = by_cmd(result, "get_props", 0)
-    post = by_cmd(result, "get_props", 1)
+    post = by_cmd(result, "get_props", -1)
     pre_dyn = bodies_of_kind(pre, "physics_object", dynamic_only=True)
     post_dyn = bodies_of_kind(post, "physics_object", dynamic_only=True)
     assert len(post_dyn) == len(pre_dyn) and len(post_dyn) >= 1
@@ -252,9 +282,14 @@ def test_physics_rubble():
         "rubble did not descend (pre_min_y=%.3f post_min_y=%.3f)" % (pre_min_y, post_min_y)
     assert downhill > 0.2, \
         "rubble did not roll down the slope (horizontal travel %.3f m)" % downhill
-    # Loose guard against catastrophic tunnel-through (tilt allows some roll-off).
-    assert post_min_y > plane_top - 4.0, \
-        "a piece passed through the ramp (center=%.3f plane_top=%.3f)" % (post_min_y, plane_top)
+    # Tunnel-through guard: while over the ramp no piece may sink below its
+    # underside. Rolling off an edge is fine.
+    ramp_id = by_cmd(result, "add_object")["id"]
+    ramp = [b for b in pre["bodies"] if b["entity_id"] == ramp_id][0]
+    frames = [bodies_of_kind(r, "physics_object", dynamic_only=True)
+              for r in results_of(result) if r.get("cmd") == "get_props"]
+    fallen = find_pass_through(frames, ramp, tolerance=plane_half_y)
+    assert fallen is None, "piece %s passed through the ramp" % fallen
     return {"scene": out,
             "detail": "%d pieces on a %d-deg ramp fell %.2fm and rolled %.2fm downhill"
                       % (len(post_dyn), int(tilt_deg), pre_min_y - post_min_y, downhill)}

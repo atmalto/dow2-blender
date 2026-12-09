@@ -9,13 +9,16 @@ from .builders import (
     DynamicWorldObjectShaderMaterialBuilder,
     DynamicWorldObjectTwoUvShaderMaterialBuilder,
     FullbrightShaderMaterialBuilder,
+    FxAdditiveFalloffShaderMaterialBuilder,
     FxAdditiveShaderMaterialBuilder,
     FxAlphaShaderMaterialBuilder,
     FxShaderMaterialBuilder,
     StaticWorldObjectShaderMaterialBuilder,
     TerrainShaderMaterialBuilder,
     TerrainObjectShaderMaterialBuilder,
+    TerrainTileShaderMaterialBuilder,
     UnitShaderMaterialBuilder,
+    UnitTwoUvShaderMaterialBuilder,
     WargearShaderMaterialBuilder,
     WaterShaderMaterialBuilder,
     WorldObjectShaderMaterialBuilder,
@@ -33,6 +36,7 @@ class ShaderBuilderRegistry:
         self._building_builder = BuildingShaderMaterialBuilder()
         self._building_scar_dual_builder = BuildingBrickScarDualShaderMaterialBuilder()
         self._unit_builder = UnitShaderMaterialBuilder()
+        self._unit_two_uv_builder = UnitTwoUvShaderMaterialBuilder()
         self._wargear_builder = WargearShaderMaterialBuilder()
         self._world_object_builder = WorldObjectShaderMaterialBuilder()
         self._dynamic_world_object_builder = DynamicWorldObjectShaderMaterialBuilder()
@@ -40,9 +44,11 @@ class ShaderBuilderRegistry:
         self._static_world_object_builder = StaticWorldObjectShaderMaterialBuilder()
         self._terrain_builder = TerrainShaderMaterialBuilder()
         self._terrain_object_builder = TerrainObjectShaderMaterialBuilder()
+        self._terrain_tile_builder = TerrainTileShaderMaterialBuilder()
         self._fx_builder = FxShaderMaterialBuilder()
         self._fx_alpha_builder = FxAlphaShaderMaterialBuilder()
         self._fx_additive_builder = FxAdditiveShaderMaterialBuilder()
+        self._fx_additive_falloff_builder = FxAdditiveFalloffShaderMaterialBuilder()
         self._fullbright_builder = FullbrightShaderMaterialBuilder()
         self._water_builder = WaterShaderMaterialBuilder()
 
@@ -50,17 +56,17 @@ class ShaderBuilderRegistry:
             "dow2_building_brick": self._building_builder,
             "dow2_building_brick_scar_dual": self._building_scar_dual_builder,
             "dow2_unit": self._unit_builder,
-            "dow2_unit_2uv": self._unit_builder,
+            "dow2_unit_2uv": self._unit_two_uv_builder,
             "dow2_unit_alpha": self._unit_builder,
             "dow2_wargear": self._wargear_builder,
             "dow2_dynamic_world_object": self._dynamic_world_object_builder,
             "dow2_dynamic_world_object_two_uv": self._dynamic_world_object_two_uv_builder,
             "dow2_static_world_object": self._static_world_object_builder,
             "dow2_terrain_object": self._terrain_object_builder,
-            "dow2_terrain_tile_object": self._terrain_builder,
+            "dow2_terrain_tile_object": self._terrain_tile_builder,
             "dow2_fxmesh_alpha": self._fx_alpha_builder,
             "dow2_fxmesh_additive": self._fx_additive_builder,
-            "dow2_fxmesh_additive_falloff": self._fx_builder,
+            "dow2_fxmesh_additive_falloff": self._fx_additive_falloff_builder,
             "dow2_fullbright": self._fullbright_builder,
             "dow2_water_object": self._water_builder,
             "dow2_environmentprobe": self._world_object_builder,

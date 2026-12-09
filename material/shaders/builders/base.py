@@ -20,6 +20,7 @@ from ...definitions import (
 )
 from ...schema import ensure_material_schema_properties, get_shader_schema
 from ..interfaces import MaterialBuildContext, MaterialBuildState, TextureSlotHandler
+from ..gloss import apply_gloss_value_roughness
 from ..layout import organize_material_nodes
 from ..node_passes import BaseColorNodePasses
 from ..texture_handlers import (
@@ -99,6 +100,9 @@ class DefaultShaderMaterialBuilder:
     def use_ao(self, mat_data: Any) -> bool:
         return True
 
+    def use_gloss_value_roughness(self, mat_data: Any) -> bool:
+        return False
+
     def get_texture_handlers(self) -> List[TextureSlotHandler]:
         return [
             DiffuseTextureHandler(),
@@ -117,6 +121,8 @@ class DefaultShaderMaterialBuilder:
     def post_process_texture_nodes(self, ctx: MaterialBuildContext, state: MaterialBuildState, mat_data: Any) -> None:
         self._apply_declared_uv_offset(ctx, state, mat_data, self.get_uv_offset_texture_keys(mat_data))
         self.post_process_specular(ctx, state, mat_data)
+        if self.use_gloss_value_roughness(mat_data) and mat_data.get_variable('glossValue') is not None:
+            apply_gloss_value_roughness(ctx.links, ctx.principled, self._get_float_value(mat_data, 'glossValue'))
 
     def post_process_specular(self, ctx: MaterialBuildContext, state: MaterialBuildState, mat_data: Any) -> None:
         if state.specular_tex_node is None:
