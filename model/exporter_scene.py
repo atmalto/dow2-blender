@@ -2,6 +2,7 @@ import os
 from typing import TYPE_CHECKING, List
 
 import bpy
+from mathutils import Matrix, Vector
 
 from . import utils as model_utils
 
@@ -9,14 +10,60 @@ if TYPE_CHECKING:
     from .exporter import DoW2ModelExporter
 
 
+def _box_candidates(scene: bpy.types.Scene, box_type: str) -> list:
+    return [
+        obj for obj in scene.objects
+        if (obj.type == 'EMPTY' or (obj.type == 'MESH' and obj.data.vertices))
+        and model_utils.is_bounding_box_object(obj, box_type)
+    ]
+
+
+def find_export_box(scene: bpy.types.Scene, box_type: str, export_name: str):
+    """The box to export: the only one of its type, else the one named for this model."""
+    candidates = _box_candidates(scene, box_type)
+    if len(candidates) == 1:
+        return candidates[0]
+
+    armature_obj = model_utils._primary_armature(scene)
+    for model_name in (model_utils._resolve_model_name(scene, armature_obj), export_name):
+        if not model_name:
+            continue
+        object_name = model_utils.bounding_box_object_name(box_type, model_name)
+        match = next((obj for obj in candidates if obj.name == object_name), None) or next(
+            (obj for obj in candidates if obj.get(model_utils.BOUNDING_BOX_MODEL_PROP) == model_name), None
+        )
+        if match is not None:
+            return match
+    return None
+
+
+def _measure_box(obj: bpy.types.Object, armature_obj: bpy.types.Object | None):
+    """Center and half-size of a box as placed in the scene, relative to the armature."""
+    to_armature = armature_obj.matrix_world.inverted() if armature_obj is not None else Matrix.Identity(4)
+    placement = to_armature @ obj.matrix_world
+    if obj.type == 'EMPTY':
+        return placement.translation, obj.scale.copy()
+
+    if obj.mode == 'EDIT':
+        obj.update_from_editmode()
+    corners = [placement @ vertex.co for vertex in obj.data.vertices]
+    minimum = Vector([min(corner[axis] for corner in corners) for axis in range(3)])
+    maximum = Vector([max(corner[axis] for corner in corners) for axis in range(3)])
+    return (minimum + maximum) * 0.5, (maximum - minimum) * 0.5
+
+
 def export_bounding_box(exporter: "DoW2ModelExporter", box_type: str):
     """Export SIMBOX or COVERBOX dummy as .lua file."""
     scene = bpy.context.scene
     armature_obj = model_utils._primary_armature(scene)
-    model_name = model_utils._resolve_model_name(scene, armature_obj) or os.path.splitext(os.path.basename(exporter.filepath))[0]
-    obj = model_utils.find_bounding_box_object(scene, box_type, model_name)
+    model_name = os.path.splitext(os.path.basename(exporter.filepath))[0]
+    obj = find_export_box(scene, box_type, model_name)
 
     if obj is None:
+        if _box_candidates(scene, box_type):
+            exporter.warnings.append(
+                f"Several {box_type} objects and none named for '{model_name}'; exported a default box"
+            )
         minimum, maximum = model_utils.mesh_bounds_local(scene, armature_obj)
         center = (minimum + maximum) * 0.5
         extents = (maximum - minimum) * 0.5
@@ -27,11 +74,9 @@ def export_bounding_box(exporter: "DoW2ModelExporter", box_type: str):
         scale = extents
         maintain_contour = True
     else:
-        loc = obj.location.copy()
-        scale = obj.scale.copy()
+        loc, scale = _measure_box(obj, armature_obj)
         maintain_contour = obj.get("maintain_contour", True)
 
-    model_name = os.path.splitext(os.path.basename(exporter.filepath))[0]
     lua_path = os.path.join(exporter.data_path, f"{model_name}.{box_type}")
 
     print(f"Exporting {box_type}...")

@@ -122,3 +122,110 @@ def test_simbox_coverbox_naming(ctx):
     if problems:
         ctx.fail(" | ".join(problems))
 
+
+
+# --- Box export behaviour (specs/model/bounding_box_export) ------------------
+# Synthetic scenes, so these need no test-data seeds.
+
+_CENTER = (-4.0, 1.0, 7.0)
+_HALF = (4.0, 5.0, 7.0)
+_LUA = (4.0, 7.0, -1.0, 4.0, 7.0, 5.0)  # offset xyz, scale xyz for the box above
+
+
+def _add_box(name_suffix, center=_CENTER, half=_HALF, box_type="simbox"):
+    import bpy  # type: ignore
+    from mathutils import Vector  # type: ignore
+
+    from dow2_tools.model import utils as model_utils  # type: ignore
+
+    return model_utils.create_or_update_bounding_box_object(
+        bpy.context.scene, box_type, model_name=name_suffix,
+        location=Vector(center), scale=Vector(half), maintain_contour=True,
+    )
+
+
+def _new_scene():
+    """Clean scene with one mesh spanning -1..1, so a fitted default is obvious."""
+    import bpy  # type: ignore
+    from framework import blender_env
+
+    blender_env.reset_scene()
+    bpy.ops.mesh.primitive_cube_add()
+
+
+def _export_box(ctx, stem="arch"):
+    """Return ([offset xyz, scale xyz], warnings) written for the simbox."""
+    import re
+    from types import SimpleNamespace
+
+    import bpy  # type: ignore
+
+    from dow2_tools.model import exporter_scene  # type: ignore
+    from framework import fixtures
+
+    bpy.context.view_layer.update()
+    with fixtures.scratch_dir(ctx.config, "box_export") as scratch:
+        exporter = SimpleNamespace(
+            filepath=str(scratch / f"{stem}.model"), data_path=str(scratch),
+            _get_archive_path=lambda: str(scratch), warnings=[],
+        )
+        exporter_scene.export_bounding_box(exporter, "simbox")
+        text = (scratch / f"{stem}.simbox").read_text()
+    return [float(v) for v in re.findall(r"[xyz] = (-?[\d.e-]+)", text)], exporter.warnings
+
+
+def _expect(ctx, actual, expected, label):
+    if len(actual) != len(expected) or any(abs(a - e) > _TOL for a, e in zip(actual, expected)):
+        ctx.fail(f"{label}: exported {actual}, expected {list(expected)}")
+
+
+def test_r1_applied_transform_keeps_box(ctx):
+    _new_scene()
+    box = _add_box("arch")
+    box.data.transform(box.matrix_basis)
+    box.matrix_basis.identity()
+    _expect(ctx, _export_box(ctx)[0], _LUA, "applied transform")
+
+
+def test_r1_object_transform_keeps_box(ctx):
+    _new_scene()
+    _add_box("arch")
+    _expect(ctx, _export_box(ctx)[0], _LUA, "object transform")
+
+
+def test_r2_only_box_used_despite_other_name(ctx):
+    _new_scene()
+    _add_box("Scene")
+    _expect(ctx, _export_box(ctx)[0], _LUA, "box named Scene")
+
+
+def test_r3_box_matching_export_name_wins(ctx):
+    _new_scene()
+    _add_box("arch")
+    other = _add_box("zzz", center=(9.0, 9.0, 9.0))
+    if other.name == "DoW2_Simbox::arch":
+        ctx.fail("setup: second box replaced the first")
+    _expect(ctx, _export_box(ctx)[0], _LUA, "matching name")
+
+
+def test_r4_ambiguous_boxes_warn_and_fit_meshes(ctx):
+    _new_scene()
+    first = _add_box("one")
+    second = first.copy()
+    second.name = "DoW2_Simbox::two"
+    second["dow2_bounding_box_model_name"] = "two"
+    first.users_collection[0].objects.link(second)
+    values, warnings = _export_box(ctx)
+    _expect(ctx, values, (0.0, 0.0, 0.0, 1.0, 1.0, 1.0), "ambiguous")
+    if not warnings:
+        ctx.fail("no warning for ambiguous boxes")
+
+
+def test_r6_empty_box_uses_position_and_scale(ctx):
+    import bpy  # type: ignore
+
+    _new_scene()
+    empty = bpy.data.objects.new("SIMBOX", None)
+    bpy.context.scene.collection.objects.link(empty)
+    empty.location, empty.scale = _CENTER, _HALF
+    _expect(ctx, _export_box(ctx)[0], _LUA, "empty box")

@@ -2,7 +2,7 @@ import bpy
 import os
 
 from ..utils import load_persisted_settings, set_file_browser_start, store_persisted_settings
-from . import utils as model_utils
+from .exporter_scene import find_export_box
 from .export_utils import (
     DAMAGE_STATE_ITEMS,
     ExportValidationError,
@@ -231,13 +231,10 @@ class DOW2_OT_export_model(bpy.types.Operator):
         has_persisted_settings = _apply_persisted_model_export_settings(self, context)
         set_file_browser_start(self, context)
 
-        model_name = str(context.scene.get("dow2_model_name") or "").strip()
-        simbox = model_utils.find_bounding_box_object(context.scene, "simbox", model_name)
-        coverbox = model_utils.find_bounding_box_object(context.scene, "coverbox", model_name)
-
-        if not has_persisted_settings and simbox and simbox.type in {'EMPTY', 'MESH'}:
+        export_name = os.path.splitext(os.path.basename(self.filepath))[0]
+        if not has_persisted_settings and find_export_box(context.scene, "simbox", export_name):
             self.export_simbox = True
-        if not has_persisted_settings and coverbox and coverbox.type in {'EMPTY', 'MESH'}:
+        if not has_persisted_settings and find_export_box(context.scene, "coverbox", export_name):
             self.export_coverbox = True
 
         scene = context.scene
@@ -283,17 +280,15 @@ class DOW2_OT_export_model(bpy.types.Operator):
         box2.label(text="Bounding Boxes")
         col2 = box2.column(align=True)
 
-        model_name = str(context.scene.get("dow2_model_name") or "").strip()
-        simbox = model_utils.find_bounding_box_object(context.scene, "simbox", model_name)
-        coverbox = model_utils.find_bounding_box_object(context.scene, "coverbox", model_name)
+        export_name = os.path.splitext(os.path.basename(self.filepath))[0]
 
         row_sim = col2.row()
         row_sim.prop(self, "export_simbox")
-        row_sim.enabled = simbox is not None and simbox.type in {'EMPTY', 'MESH'}
+        row_sim.enabled = find_export_box(context.scene, "simbox", export_name) is not None
 
         row_cover = col2.row()
         row_cover.prop(self, "export_coverbox")
-        row_cover.enabled = coverbox is not None and coverbox.type in {'EMPTY', 'MESH'}
+        row_cover.enabled = find_export_box(context.scene, "coverbox", export_name) is not None
 
         # bvol_count = len([o for o in bpy.data.objects if o.name.startswith("BVOL_")])
         # row_bvol = col2.row()
